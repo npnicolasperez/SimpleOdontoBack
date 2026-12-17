@@ -22,10 +22,12 @@ import com.simpleodonto.obrasocial.repository.ObraSocialRepository;
 import com.simpleodonto.paciente.domain.Paciente;
 import com.simpleodonto.paciente.repository.PacienteRepository;
 import com.simpleodonto.profesional.domain.Profesional;
+import com.simpleodonto.shared.ArchivoValidador;
 import com.simpleodonto.shared.ImagenProcesador;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -230,6 +233,8 @@ public class ConsultaService {
             throw new IllegalStateException("No se pueden agregar adjuntos a una consulta anulada.");
         }
         try {
+            ArchivoValidador.validar(archivo, ArchivoValidador.TIPOS_ADJUNTO,
+                    "Tipo de archivo no permitido. Podés adjuntar imágenes (JPG, PNG, WebP, GIF, HEIC) o PDF.");
             ConsultaArchivo ca = ConsultaArchivo.builder()
                     .consulta(consulta)
                     .nombre(archivo.getOriginalFilename())
@@ -248,9 +253,13 @@ public class ConsultaService {
         findOwned(consultaId, profesional);
         ConsultaArchivo ca = consultaArchivoRepository.findByIdAndConsultaId(archivoId, consultaId)
                 .orElseThrow(() -> new EntityNotFoundException("Archivo no encontrado"));
+        // attachment (no inline) + nombre escapado por ContentDisposition: el nombre lo eligió quien
+        // subió el archivo, no puede romper el header ni hacer que el navegador lo renderice.
+        String nombre = ca.getNombre() != null ? ca.getNombre() : "archivo";
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(ca.getTipo()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + ca.getNombre() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(nombre, StandardCharsets.UTF_8).build().toString())
                 .body(ca.getData());
     }
 

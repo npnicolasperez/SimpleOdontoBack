@@ -14,6 +14,9 @@ import java.util.Optional;
 public interface ConsultaArchivoRepository extends JpaRepository<ConsultaArchivo, Long> {
     Optional<ConsultaArchivo> findByIdAndConsultaId(Long id, Long consultaId);
 
+    /** Adjuntos vigentes CON sus bytes (para el PDF de historia clínica). */
+    List<ConsultaArchivo> findByConsultaIdAndQuitadoEnIsNullOrderByIdAsc(Long consultaId);
+
     // Las dos queries de listado proyectan a DTO para NO traer la columna `data` (bytes del
     // archivo): listar las consultas de un paciente no necesita los archivos en sí.
 

@@ -5,6 +5,7 @@ import com.simpleodonto.estudio.dto.EstudioResponse;
 import com.simpleodonto.estudio.dto.EstudioUpdateRequest;
 import com.simpleodonto.estudio.service.EstudioService;
 import com.simpleodonto.profesional.domain.Profesional;
+import com.simpleodonto.shared.ArchivoValidador;
 import com.simpleodonto.shared.ImagenProcesador;
 import com.simpleodonto.shared.security.TokenService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -57,6 +58,8 @@ public class EstudioController {
             @RequestParam("pacienteId")                            Long   pacienteId,
             HttpServletRequest request) throws IOException {
         Profesional profesional = tokenService.resolve(request);
+        ArchivoValidador.validar(imagen, ArchivoValidador.TIPOS_ESTUDIO,
+                "Tipo de imagen no permitido. Subí el estudio en JPG, PNG o WebP.");
         return estudioService.crear(nombre, imagen.getContentType(), imagenProcesador.procesarSiEsImagen(imagen),
                 escala, pacienteId, profesional);
     }

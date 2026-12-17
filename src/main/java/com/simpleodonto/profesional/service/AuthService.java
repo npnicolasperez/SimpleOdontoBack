@@ -84,6 +84,13 @@ public class AuthService {
         // Cuenta tradicional con el mismo email → vincular Google ID (primer login efectivo).
         var porEmail = profesionalRepository.findByEmail(email);
         if (porEmail.isPresent()) {
+            // Vincular por email solo si Google verificó que esa persona es dueña del email. Sin esto,
+            // alguien podría crear una cuenta de Google con un email ajeno (no-Gmail) sin verificarlo
+            // y quedarse con una cuenta precargada que todavía no entró nunca.
+            if (!Boolean.TRUE.equals(payload.getEmailVerified())) {
+                throw new IllegalArgumentException(
+                        "Tu email de Google no está verificado. Verificalo en tu cuenta de Google e intentá de nuevo.");
+            }
             Profesional p = porEmail.get();
             verificarEstado(p);
             p.setGoogleId(googleId);
