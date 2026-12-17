@@ -16,10 +16,12 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
     Optional<Consulta> findByIdAndProfesionalId(Long id, Long profesionalId);
     boolean existsByConsultorioId(Long consultorioId);
     boolean existsByObraSocialId(Long obraSocialId);
+    boolean existsByPacienteId(Long pacienteId);
 
     @Query("""
         SELECT c FROM Consulta c
         WHERE c.profesional.id = :profId AND c.fecha >= :desde AND c.fecha < :hasta
+          AND c.anuladaEn IS NULL
         """)
     List<Consulta> findByProfesionalIdAndFechaBetween(@Param("profId") Long profId,
                                                        @Param("desde") LocalDate desde,
@@ -30,6 +32,7 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
         WHERE c.profesional.id = :profId
           AND c.fecha >= :desde AND c.fecha < :hasta
           AND (:consultorioId IS NULL OR c.consultorio.id = :consultorioId)
+          AND c.anuladaEn IS NULL
         """)
     List<Consulta> findByProfesionalIdAndFechaBetweenAndConsultorio(@Param("profId") Long profId,
                                                                     @Param("desde") LocalDate desde,
@@ -41,6 +44,7 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
         WHERE c.profesional.id = :profesionalId
           AND c.firmaSolicitadaEn IS NOT NULL
           AND c.firmaPng IS NULL
+          AND c.anuladaEn IS NULL
         ORDER BY c.firmaSolicitadaEn DESC
         """)
     List<Consulta> findFirmasPendientes(@Param("profesionalId") Long profesionalId, Pageable pageable);
@@ -51,6 +55,7 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
         FROM Consulta c
         WHERE c.profesional.id = :profesionalId
           AND c.paciente.id IN :pacienteIds
+          AND c.anuladaEn IS NULL
         GROUP BY c.paciente.id
         """)
     List<Object[]> findMaxFechaByPacienteIds(@Param("profesionalId") Long profesionalId,

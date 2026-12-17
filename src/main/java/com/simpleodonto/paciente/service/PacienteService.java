@@ -1,6 +1,7 @@
 package com.simpleodonto.paciente.service;
 
 import com.simpleodonto.consulta.repository.ConsultaRepository;
+import com.simpleodonto.estudio.repository.EstudioRepository;
 import com.simpleodonto.obrasocial.domain.ObraSocial;
 import com.simpleodonto.obrasocial.repository.ObraSocialRepository;
 import com.simpleodonto.paciente.domain.Odontograma;
@@ -46,6 +47,7 @@ public class PacienteService {
     private final ObraSocialRepository  obraSocialRepository;
     private final ConsultaRepository    consultaRepository;
     private final TurnoRepository       turnoRepository;
+    private final EstudioRepository     estudioRepository;
 
     public Page<PacienteResponse> listar(String buscar, Pageable pageable, Profesional profesional) {
         Page<Paciente> page = (buscar != null && !buscar.isBlank())
@@ -132,7 +134,17 @@ public class PacienteService {
 
     @Transactional
     public void eliminar(Long id, Profesional profesional) {
-        pacienteRepository.delete(findOwned(id, profesional));
+        Paciente paciente = findOwned(id, profesional);
+        // La historia clínica se conserva (Ley 26.529: mínimo 10 años). Antes esto fallaba igual por
+        // las FK, pero con un error genérico; ahora el mensaje explica por qué.
+        if (consultaRepository.existsByPacienteId(id)
+                || estudioRepository.existsByPacienteId(id)
+                || odontogramaRepository.existsByPacienteId(id)) {
+            throw new IllegalStateException(
+                    "No se puede eliminar un paciente con historia clínica (consultas, estudios u odontogramas). "
+                    + "La historia clínica debe conservarse.");
+        }
+        pacienteRepository.delete(paciente);
     }
 
     public List<OdontogramaResponse> listarOdontogramas(Long pacienteId, Profesional profesional) {

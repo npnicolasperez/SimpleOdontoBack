@@ -33,5 +33,11 @@ public record ConsultaResponse(
         LocalDateTime   lastUpdated,
         List<ArchivoInfo> archivos,
         boolean         firmada,
-        LocalDateTime   firmaFecha
+        LocalDateTime   firmaFecha,
+        // Historia clínica inalterable: anulación + resumen de ediciones para el badge "Editada".
+        boolean         anulada,
+        LocalDateTime   anuladaEn,
+        String          motivoAnulacion,
+        long            cantidadEdiciones,
+        LocalDateTime   ultimaEdicion
 ) {}

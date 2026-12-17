@@ -97,7 +97,7 @@ public class AdminMetricsService {
         // ── QUERY 3: consultas por tipo_pago ──────────────────────────
         long consultasTotal = 0, consultasPart = 0, consultasOs = 0;
         List<Object[]> conRows = em.createNativeQuery("""
-            SELECT COALESCE(tipo_pago, 'SIN_DATO'), COUNT(*) FROM consulta GROUP BY tipo_pago
+            SELECT COALESCE(tipo_pago, 'SIN_DATO'), COUNT(*) FROM consulta WHERE anulada_en IS NULL GROUP BY tipo_pago
         """).getResultList();
         for (Object[] r : conRows) {
             String tp = (String) r[0];

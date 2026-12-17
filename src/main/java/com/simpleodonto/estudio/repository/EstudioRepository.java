@@ -14,6 +14,7 @@ public interface EstudioRepository extends JpaRepository<Estudio, Long> {
     Page<Estudio> findByProfesionalId(Long profesionalId, Pageable pageable);
     List<Estudio> findByProfesionalIdAndPacienteIdOrderByLastUpdatedDesc(Long profesionalId, Long pacienteId);
     Optional<Estudio> findByIdAndProfesionalId(Long id, Long profesionalId);
+    boolean existsByPacienteId(Long pacienteId);
 
     @Query("""
         SELECT e FROM Estudio e

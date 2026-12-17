@@ -37,8 +37,8 @@ public interface PacienteRepository extends JpaRepository<Paciente, Long> {
     @Query("""
         SELECT COUNT(DISTINCT p.id) FROM Paciente p
         WHERE p.profesional.id = :profId
-          AND EXISTS (SELECT c FROM Consulta c WHERE c.paciente.id = p.id)
-          AND NOT EXISTS (SELECT c FROM Consulta c WHERE c.paciente.id = p.id AND c.fecha >= :fechaCorte)
+          AND EXISTS (SELECT c FROM Consulta c WHERE c.paciente.id = p.id AND c.anuladaEn IS NULL)
+          AND NOT EXISTS (SELECT c FROM Consulta c WHERE c.paciente.id = p.id AND c.fecha >= :fechaCorte AND c.anuladaEn IS NULL)
         """)
     long countPacientesNoVolvieronDesde(@Param("profId") Long profId, @Param("fechaCorte") LocalDate fechaCorte);
 

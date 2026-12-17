@@ -4,6 +4,8 @@ import com.simpleodonto.shared.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "consulta_archivo")
 @Data
@@ -25,4 +27,12 @@ public class ConsultaArchivo extends BaseEntity {
 
     @Column(columnDefinition = "bytea", nullable = false)
     private byte[] data;
+
+    /**
+     * Si != null, el adjunto fue quitado de la consulta en ese momento. No se borra (es parte de la
+     * historia clínica): deja de listarse en la consulta pero sigue en el historial de cambios y se
+     * puede descargar.
+     */
+    @Column(name = "quitado_en")
+    private LocalDateTime quitadoEn;
 }

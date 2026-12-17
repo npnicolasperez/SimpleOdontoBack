@@ -1,6 +1,8 @@
 package com.simpleodonto.consulta.controller;
 
+import com.simpleodonto.consulta.dto.AnularConsultaRequest;
 import com.simpleodonto.consulta.dto.ArchivoInfo;
+import com.simpleodonto.consulta.dto.ConsultaHistorialResponse;
 import com.simpleodonto.consulta.dto.ConsultaRequest;
 import com.simpleodonto.consulta.dto.ConsultaResponse;
 import com.simpleodonto.consulta.dto.ConsultaUpdateRequest;
@@ -58,13 +60,22 @@ public class ConsultaController {
         return consultaService.actualizar(id, req, profesional);
     }
 
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void eliminar(
+    /** Las consultas no se borran (historia clínica inalterable): se anulan con un motivo. */
+    @PostMapping("/{id}/anular")
+    public ConsultaResponse anular(
+            @PathVariable Long id,
+            @Valid @RequestBody AnularConsultaRequest req,
+            HttpServletRequest request) {
+        Profesional profesional = tokenService.resolve(request);
+        return consultaService.anular(id, req.motivo(), profesional);
+    }
+
+    @GetMapping("/{id}/historial")
+    public ConsultaHistorialResponse historial(
             @PathVariable Long id,
             HttpServletRequest request) {
         Profesional profesional = tokenService.resolve(request);
-        consultaService.eliminar(id, profesional);
+        return consultaService.historial(id, profesional);
     }
 
     @PostMapping("/{id}/archivos")
@@ -92,6 +103,6 @@ public class ConsultaController {
             @PathVariable Long archivoId,
             HttpServletRequest request) {
         Profesional profesional = tokenService.resolve(request);
-        consultaService.eliminarArchivo(id, archivoId, profesional);
+        consultaService.quitarArchivo(id, archivoId, profesional);
     }
 }

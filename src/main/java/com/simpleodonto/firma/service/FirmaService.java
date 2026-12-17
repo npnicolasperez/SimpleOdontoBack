@@ -30,6 +30,9 @@ public class FirmaService {
         if (consulta.getFirmaPng() != null) {
             throw new IllegalStateException("La consulta ya está firmada");
         }
+        if (consulta.isAnulada()) {
+            throw new IllegalStateException("La consulta está anulada");
+        }
         // Cancelar otras solicitudes pendientes del mismo profesional para mantener un único slot activo.
         consultaRepository.findFirmasPendientes(profesional.getId(), PageRequest.of(0, 50)).forEach(c -> {
             if (!c.getId().equals(consultaId)) {
@@ -64,6 +67,9 @@ public class FirmaService {
                 .orElseThrow(() -> new EntityNotFoundException("Consulta no encontrada"));
         if (consulta.getFirmaPng() != null) {
             throw new IllegalStateException("La consulta ya está firmada");
+        }
+        if (consulta.isAnulada()) {
+            throw new IllegalStateException("La consulta está anulada");
         }
         // Nota: no se requiere firmaSolicitadaEn != null porque el flujo touch firma directo
         // en el mismo device (sin pasar por el slot). Si vino del flujo desktop, igual lo limpiamos.

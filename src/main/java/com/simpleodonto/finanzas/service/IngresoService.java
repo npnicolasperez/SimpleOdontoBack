@@ -125,14 +125,25 @@ public class IngresoService {
         return estadoDesde(monto);
     }
 
+    /**
+     * Al anular una consulta se borra su ingreso (deja de sumar en finanzas). El monto, tipo de pago
+     * y obra social quedan registrados en la consulta anulada. Si el ingreso ya forma parte de un
+     * cobro batch de OS no se toca: borrarlo descuadraría el total del cobro.
+     */
     @Transactional
-    public void eliminarPorConsulta(Long consultaId) {
-        ingresoRepository.findByConsultaId(consultaId).ifPresent(ingresoRepository::delete);
+    public void eliminarPorAnulacionDeConsulta(Long consultaId) {
+        ingresoRepository.findByConsultaId(consultaId).ifPresent(ingreso -> {
+            if (ingreso.getCobroObraSocial() != null) {
+                throw new IllegalStateException(
+                        "Esta consulta forma parte de un cobro de obra social. Quitala del cobro antes de anularla.");
+            }
+            ingresoRepository.delete(ingreso);
+        });
     }
 
     /**
      * Elimina un ingreso libre (no vinculado a consulta). Los ingresos de consulta se eliminan
-     * borrando la consulta, no desde acá.
+     * anulando la consulta, no desde acá.
      */
     @Transactional
     public void eliminarLibre(Long ingresoId, Profesional profesional) {
@@ -142,7 +153,7 @@ public class IngresoService {
             throw new EntityNotFoundException("Ingreso no encontrado");
         }
         if (ingreso.getConsulta() != null) {
-            throw new IllegalArgumentException("No se puede eliminar un ingreso vinculado a una consulta. Eliminá la consulta.");
+            throw new IllegalArgumentException("No se puede eliminar un ingreso vinculado a una consulta. Anulá la consulta.");
         }
         ingresoRepository.delete(ingreso);
     }

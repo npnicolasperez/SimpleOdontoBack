@@ -9,4 +9,5 @@ import java.util.Optional;
 public interface OdontogramaRepository extends JpaRepository<Odontograma, Long> {
     Optional<Odontograma> findFirstByPacienteIdOrderByLastUpdatedDesc(Long pacienteId);
     List<Odontograma>     findByPacienteIdOrderByDateCreatedDesc(Long pacienteId);
+    boolean               existsByPacienteId(Long pacienteId);
 }

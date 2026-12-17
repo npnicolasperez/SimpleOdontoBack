@@ -66,4 +66,20 @@ public class Consulta extends BaseEntity {
     /** Si != null, hay una solicitud de firma pendiente desde este timestamp. Se limpia al firmar o cancelar. */
     @Column(name = "firma_solicitada_en")
     private LocalDateTime firmaSolicitadaEn;
+
+    /**
+     * Historia clínica inalterable (Ley 26.529 art. 13): las consultas no se borran, se anulan. Si
+     * != null, la consulta está anulada desde ese momento — sigue visible (en gris) y ya no se puede
+     * editar. Un trigger en la DB impide borrar consultas y revertir una anulación.
+     */
+    @Column(name = "anulada_en")
+    private LocalDateTime anuladaEn;
+
+    /** Motivo de la anulación (obligatorio al anular). */
+    @Column(name = "motivo_anulacion", columnDefinition = "TEXT")
+    private String motivoAnulacion;
+
+    public boolean isAnulada() {
+        return anuladaEn != null;
+    }
 }
