@@ -456,6 +456,67 @@ public class AdminNotificationService {
             );
     }
 
+    /**
+     * Un profesional pidió la baja de su cuenta desde "Mi cuenta". La baja NO es automática: el admin
+     * cancela la suscripción en MercadoPago y, cumplido el plazo, se eliminan los datos.
+     */
+    @Async
+    public void notifyBajaSolicitada(Profesional p, long cantidadPacientes) {
+        var destinatarios = adminEmails.all();
+        if (destinatarios.isEmpty()) return;
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        String subject = "Solicitud de baja — " + p.getNombre() + " " + p.getApellido();
+        String html = """
+            <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto;">
+              <h2 style="color: #111;">Solicitud de baja de cuenta</h2>
+              <table style="border-collapse: collapse; font-size: 14px; color: #333;">
+                <tr><td style="padding: 4px 12px 4px 0; color: #888;">Profesional</td><td><strong>%s %s</strong></td></tr>
+                <tr><td style="padding: 4px 12px 4px 0; color: #888;">Email</td><td>%s</td></tr>
+                <tr><td style="padding: 4px 12px 4px 0; color: #888;">Plan</td><td>%s</td></tr>
+                <tr><td style="padding: 4px 12px 4px 0; color: #888;">Suscripción MP</td><td>%s</td></tr>
+                <tr><td style="padding: 4px 12px 4px 0; color: #888;">Pacientes</td><td>%d</td></tr>
+                <tr><td style="padding: 4px 12px 4px 0; color: #888;">Descargó las HC</td><td>%s</td></tr>
+                <tr><td style="padding: 4px 12px 4px 0; color: #888;">Solicitada</td><td>%s</td></tr>
+                <tr><td style="padding: 4px 12px 4px 0; color: #888; vertical-align: top;">Motivo</td><td>%s</td></tr>
+              </table>
+              <p style="color: #555; line-height: 1.6; font-size: 14px; margin-top: 20px;"><strong>Pasos a seguir (a mano):</strong></p>
+              <ol style="color: #555; line-height: 1.6; font-size: 14px;">
+                <li>Cancelar la suscripción en MercadoPago.</li>
+                <li>Confirmarle al profesional y acordar la fecha de eliminación (30 días).</li>
+                <li>Cumplido el plazo, eliminar los datos (procedimiento manual: la base protege la historia clínica).</li>
+              </ol>
+              <p style="color: #888; font-size: 12px;">La cuenta sigue activa hasta que se procese la baja.</p>
+            </div>
+            """.formatted(
+                escape(p.getNombre()), escape(p.getApellido()), escape(p.getEmail()),
+                p.getPlanSolicitado() != null ? p.getPlanSolicitado().name() : "—",
+                p.getMpPreapprovalId() != null ? escape(p.getMpPreapprovalId()) : "— (sin suscripción registrada)",
+                cantidadPacientes,
+                p.getUltimaExportacionHcEn() != null ? p.getUltimaExportacionHcEn().format(f) : "—",
+                p.getBajaSolicitadaEn() != null ? p.getBajaSolicitadaEn().format(f) : "—",
+                p.getMotivoBaja() != null ? escape(p.getMotivoBaja()) : "<em>(no indicó)</em>");
+        boolean ok = emailService.send(destinatarios.stream().toList(), subject, html);
+        if (ok) log.info("Aviso de baja de {} enviado a {} admin(s)", p.getEmail(), destinatarios.size());
+    }
+
+    /** Confirmación al profesional de que recibimos su pedido de baja. */
+    @Async
+    public void notifyProfesionalBajaRecibida(Profesional p) {
+        String subject = "Recibimos tu solicitud de baja de HolaDoc";
+        String html = """
+            <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
+              <h2 style="color: #111;">Recibimos tu solicitud de baja</h2>
+              <p style="color: #555; line-height: 1.65; font-size: 15px;">Hola %s, recibimos tu pedido para dar de baja tu cuenta de HolaDoc. Nos vamos a contactar con vos para confirmarlo.</p>
+              <p style="color: #555; line-height: 1.65; font-size: 15px;">Mientras tanto tu cuenta sigue activa: podés seguir usándola y volver a descargar las historias clínicas de tus pacientes desde <strong>Configuración → Mi cuenta</strong>.</p>
+              <p style="color: #555; line-height: 1.65; font-size: 15px;">Recordá que la ley 26.529 te obliga a conservar las historias clínicas por un mínimo de 10 años: guardá el archivo que descargaste en un lugar seguro.</p>
+              <p style="color: #555; line-height: 1.65; font-size: 14px;">Si fue un error o cambiaste de idea, respondé este mail.</p>
+              <p style="margin-top: 24px; color: #555; line-height: 1.5; font-size: 14px;">Saludos,<br><strong>El equipo de HolaDocApp</strong></p>
+            </div>
+            """.formatted(escape(p.getNombre()));
+        boolean ok = emailService.send(List.of(p.getEmail()), subject, html);
+        if (ok) log.info("Confirmación de baja enviada a {}", p.getEmail());
+    }
+
     private static String escape(String s) {
         if (s == null) return "";
         return s.replace("&", "&amp;")

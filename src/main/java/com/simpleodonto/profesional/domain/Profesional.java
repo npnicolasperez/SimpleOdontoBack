@@ -73,4 +73,19 @@ public class Profesional extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "plan_solicitado", columnDefinition = "varchar(20)")
     private PlanSolicitado planSolicitado;
+
+    /**
+     * Si != null, el profesional pidió la baja de la cuenta en ese momento (hora AR). La baja NO es
+     * automática: la procesa el admin a mano (cancelar la suscripción en MercadoPago y, después del
+     * plazo, eliminar los datos). Mientras tanto la cuenta sigue funcionando.
+     */
+    @Column(name = "baja_solicitada_en")
+    private java.time.LocalDateTime bajaSolicitadaEn;
+
+    @Column(name = "motivo_baja", columnDefinition = "TEXT")
+    private String motivoBaja;
+
+    /** Última vez que descargó el ZIP con todas las historias clínicas (requisito para pedir la baja). */
+    @Column(name = "ultima_exportacion_hc_en")
+    private java.time.LocalDateTime ultimaExportacionHcEn;
 }

@@ -34,6 +34,10 @@ public interface PacienteRepository extends JpaRepository<Paciente, Long> {
 
     Optional<Paciente> findByIdAndProfesionalId(Long id, Long profesionalId);
 
+    /** IDs de todos los pacientes del profesional, ordenados por apellido (para exportar todas las historias clínicas). */
+    @Query("SELECT p.id FROM Paciente p WHERE p.profesional.id = :profId ORDER BY LOWER(p.apellido), LOWER(p.nombre), p.id")
+    List<Long> findIdsByProfesionalId(@Param("profId") Long profId);
+
     @Query("""
         SELECT COUNT(DISTINCT p.id) FROM Paciente p
         WHERE p.profesional.id = :profId

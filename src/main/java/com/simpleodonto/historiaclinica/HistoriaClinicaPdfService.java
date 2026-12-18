@@ -18,6 +18,7 @@ import com.simpleodonto.paciente.domain.PacienteObraSocial;
 import com.simpleodonto.paciente.repository.OdontogramaRepository;
 import com.simpleodonto.paciente.repository.PacienteRepository;
 import com.simpleodonto.profesional.domain.Profesional;
+import com.simpleodonto.profesional.repository.ProfesionalRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -85,12 +86,17 @@ public class HistoriaClinicaPdfService {
     private final ConsultaService           consultaService;
     private final OdontogramaRepository     odontogramaRepository;
     private final EstudioRepository         estudioRepository;
+    private final ProfesionalRepository     profesionalRepository;
 
     /** Datos del archivo generado (bytes + nombre sugerido para la descarga). */
     public record PdfGenerado(byte[] contenido, String nombreArchivo) {}
 
     @Transactional(readOnly = true)
-    public PdfGenerado generar(Long pacienteId, Profesional profesional) {
+    public PdfGenerado generar(Long pacienteId, Profesional profesionalSesion) {
+        // Se relee dentro de esta transacción: la especialidad es LAZY y, en la exportación masiva
+        // (ZIP), esto corre en un hilo aparte donde el profesional de la sesión ya está desconectado.
+        Profesional profesional = profesionalRepository.findById(profesionalSesion.getId())
+                .orElseThrow(() -> new EntityNotFoundException("Profesional no encontrado"));
         Paciente paciente = pacienteRepository.findByIdAndProfesionalId(pacienteId, profesional.getId())
                 .orElseThrow(() -> new EntityNotFoundException("Paciente no encontrado"));
         LocalDateTime emitida = LocalDateTime.now(ZONA_AR);
