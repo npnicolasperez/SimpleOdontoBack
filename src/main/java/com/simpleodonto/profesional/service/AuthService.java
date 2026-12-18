@@ -5,7 +5,6 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import com.simpleodonto.finanzas.service.MedioPagoService;
-import com.simpleodonto.pago.service.SuscripcionService;
 import com.simpleodonto.profesional.domain.Especialidad;
 import com.simpleodonto.profesional.domain.EstadoProfesional;
 import com.simpleodonto.profesional.domain.Profesional;
@@ -34,7 +33,6 @@ public class AuthService {
     private final JwtUtil                   jwtUtil;
     private final AdminNotificationService  adminNotification;
     private final AdminEmails               adminEmails;
-    private final SuscripcionService        suscripcionService;
     private final MedioPagoService          medioPagoService;
 
     @Value("${google.client-id}")
@@ -128,12 +126,8 @@ public class AuthService {
                 .build();
         Profesional saved = profesionalRepository.save(nuevo);
 
-        // ─── MP redirect deshabilitado temporalmente ───
-        // Para los primeros clientes, el admin responde manualmente al profesional con la bienvenida
-        // + link de pago, y aprueba la cuenta a mano desde el mail (botón Aprobar) cuando ve que
-        // entró el pago. Dejamos el código comentado para reactivarlo cuando escalemos.
-        // String initPoint = suscripcionService.initPointPara(saved.getEmail()).orElse(null);
-        // adminNotification.notifyProfesionalConLinkPago(saved, initPoint);
+        // El cobro es manual: el admin le manda al profesional la bienvenida + link de pago, y aprueba
+        // la cuenta desde el mail (botón Aprobar) cuando ve que entró el pago.
 
         // Generamos tokens firmados (7 días, purpose scoping) para los botones aprobar/rechazar
         // del mail del admin. El admin puede aprobar/rechazar con 1 click sin loguearse.
@@ -176,44 +170,6 @@ public class AuthService {
             log.info("[rechazarInvitacion] Profesional {} rechazado y borrado desde el mail del admin", email);
         }
         return p;
-    }
-
-    /**
-     * Confirma el pago de un profesional pre-registrado. El front llama acá cuando MP redirige a
-     * /post-pago con el preapproval_id en el query string. Validamos contra MP que la preapproval
-     * realmente está autorizada — sin eso, alguien podría inventar pares (email, preapprovalId) y
-     * activar cuentas sin pagar.
-     */
-    public boolean confirmarPago(String email, String preapprovalId) {
-        if (email == null || email.isBlank() || preapprovalId == null || preapprovalId.isBlank()) {
-            log.warn("[confirmarPago] email o preapprovalId vacíos");
-            return false;
-        }
-        if (!suscripcionService.estaAutorizada(preapprovalId)) {
-            log.warn("[confirmarPago] preapproval {} no autorizada — no activamos a {}", preapprovalId, email);
-            return false;
-        }
-        var prof = profesionalRepository.findByEmail(email).orElse(null);
-        if (prof == null) {
-            log.warn("[confirmarPago] profesional con email {} no existe", email);
-            return false;
-        }
-        // Guard anti-reuso: un mismo preapproval no puede activar más de una cuenta. Como MP no nos
-        // manda external_reference, el preapproval_id (único y verificado como authorized contra MP)
-        // es la única clave para evitar que un solo pago active varias cuentas distintas.
-        var yaAsignada = profesionalRepository.findByMpPreapprovalId(preapprovalId).orElse(null);
-        if (yaAsignada != null && !yaAsignada.getId().equals(prof.getId())) {
-            log.warn("[confirmarPago] preapproval {} ya está asignada a otro profesional ({}) — no activamos a {}",
-                    preapprovalId, yaAsignada.getEmail(), email);
-            return false;
-        }
-        if (prof.getEstado() != EstadoProfesional.ACTIVO) {
-            prof.setEstado(EstadoProfesional.ACTIVO);
-            prof.setMpPreapprovalId(preapprovalId);
-            profesionalRepository.save(prof);
-            log.info("[confirmarPago] Profesional {} activado vía confirmarPago (preapproval {})", email, preapprovalId);
-        }
-        return true;
     }
 
     public void activar(String email) {

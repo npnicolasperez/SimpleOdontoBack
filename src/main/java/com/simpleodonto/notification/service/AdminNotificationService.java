@@ -164,47 +164,6 @@ public class AdminNotificationService {
     }
 
     /**
-     * Mail de bienvenida al profesional con el link de suscripción de MP. El link viene del init_point
-     * de la preapproval que creamos en AuthService.invitar. Cuando el profesional paga, MP dispara
-     * webhook → activación automática.
-     */
-    @Async
-    public void notifyProfesionalConLinkPago(Profesional profesional, String initPoint) {
-        if (initPoint == null || initPoint.isBlank()) {
-            log.warn("No se envía mail a {} — initPoint vacío (MP falló al crear preapproval)", profesional.getEmail());
-            return;
-        }
-        String subject = "Bienvenido a HolaDocApp — Completá tu suscripción";
-        String html = """
-            <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">
-              <h2 style="color: #111;">Hola %s, bienvenido a HolaDocApp</h2>
-              <p style="color: #555; line-height: 1.55;">
-                Recibimos tu pre-registro. Para activar tu cuenta, completá la suscripción mensual desde el link de abajo.
-                Cuando termines el pago, tu cuenta queda activa al instante y ya podés iniciar sesión con Google.
-              </p>
-              <div style="margin-top: 28px;">
-                <a href="%s" style="display: inline-block; background: #111; color: #fff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px;">Completar suscripción</a>
-              </div>
-              <p style="margin-top: 28px; color: #888; font-size: 12px; line-height: 1.5;">
-                Si el botón no abre, copiá y pegá este link en tu navegador:<br>
-                <span style="word-break: break-all;">%s</span>
-              </p>
-              <p style="margin-top: 24px; color: #888; font-size: 12px; line-height: 1.5;">
-                ¿No reconocés este registro? Ignorá este mail — no se va a crear la cuenta sin el pago.
-              </p>
-            </div>
-            """.formatted(
-                escape(profesional.getNombre()),
-                initPoint,
-                initPoint);
-
-        boolean ok = emailService.send(List.of(profesional.getEmail()), subject, html);
-        if (ok) {
-            log.info("Mail con link de pago enviado a {}", profesional.getEmail());
-        }
-    }
-
-    /**
      * Mail al profesional cuando el admin aprueba su cuenta desde el mail (botón "Aprobar").
      * Le avisa que confirmamos el pago y que ya puede loguearse con Google. Es el mail que la
      * pantalla de éxito del registro le promete al profesional.
@@ -473,7 +432,6 @@ public class AdminNotificationService {
                 <tr><td style="padding: 4px 12px 4px 0; color: #888;">Profesional</td><td><strong>%s %s</strong></td></tr>
                 <tr><td style="padding: 4px 12px 4px 0; color: #888;">Email</td><td>%s</td></tr>
                 <tr><td style="padding: 4px 12px 4px 0; color: #888;">Plan</td><td>%s</td></tr>
-                <tr><td style="padding: 4px 12px 4px 0; color: #888;">Suscripción MP</td><td>%s</td></tr>
                 <tr><td style="padding: 4px 12px 4px 0; color: #888;">Pacientes</td><td>%d</td></tr>
                 <tr><td style="padding: 4px 12px 4px 0; color: #888;">Descargó las HC</td><td>%s</td></tr>
                 <tr><td style="padding: 4px 12px 4px 0; color: #888;">Solicitada</td><td>%s</td></tr>
@@ -490,7 +448,6 @@ public class AdminNotificationService {
             """.formatted(
                 escape(p.getNombre()), escape(p.getApellido()), escape(p.getEmail()),
                 p.getPlanSolicitado() != null ? p.getPlanSolicitado().name() : "—",
-                p.getMpPreapprovalId() != null ? escape(p.getMpPreapprovalId()) : "— (sin suscripción registrada)",
                 cantidadPacientes,
                 p.getUltimaExportacionHcEn() != null ? p.getUltimaExportacionHcEn().format(f) : "—",
                 p.getBajaSolicitadaEn() != null ? p.getBajaSolicitadaEn().format(f) : "—",
