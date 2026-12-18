@@ -1,5 +1,7 @@
 package com.simpleodonto.paciente.controller;
 
+import com.simpleodonto.historiaclinica.acceso.AccionAcceso;
+import com.simpleodonto.historiaclinica.acceso.AccesoHistoriaClinicaService;
 import com.simpleodonto.paciente.dto.OdontogramaRequest;
 import com.simpleodonto.paciente.dto.OdontogramaResponse;
 import com.simpleodonto.paciente.dto.PacienteRequest;
@@ -26,6 +28,7 @@ public class PacienteController {
 
     private final PacienteService pacienteService;
     private final TokenService    tokenService;
+    private final AccesoHistoriaClinicaService accesoService;
 
     @GetMapping("/stats")
     public PacienteStatsResponse stats(HttpServletRequest request) {
@@ -55,7 +58,9 @@ public class PacienteController {
             @PathVariable Long id,
             HttpServletRequest request) {
         Profesional profesional = tokenService.resolve(request);
-        return pacienteService.obtener(id, profesional);
+        PacienteResponse paciente = pacienteService.obtener(id, profesional);
+        accesoService.registrar(AccesoHistoriaClinicaService.Origen.de(profesional, request), id, AccionAcceso.VER_HISTORIA, null);
+        return paciente;
     }
 
     @PutMapping("/{id}")

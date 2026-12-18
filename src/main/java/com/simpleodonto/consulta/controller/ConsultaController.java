@@ -1,5 +1,6 @@
 package com.simpleodonto.consulta.controller;
 
+import com.simpleodonto.historiaclinica.acceso.AccesoHistoriaClinicaService;
 import com.simpleodonto.consulta.dto.AnularConsultaRequest;
 import com.simpleodonto.consulta.dto.ArchivoInfo;
 import com.simpleodonto.consulta.dto.ConsultaHistorialResponse;
@@ -93,7 +94,8 @@ public class ConsultaController {
             @PathVariable Long archivoId,
             HttpServletRequest request) {
         Profesional profesional = tokenService.resolve(request);
-        return consultaService.descargarArchivo(id, archivoId, profesional);
+        return consultaService.descargarArchivo(id, archivoId, profesional,
+                AccesoHistoriaClinicaService.Origen.de(profesional, request));
     }
 
     @DeleteMapping("/{id}/archivos/{archivoId}")

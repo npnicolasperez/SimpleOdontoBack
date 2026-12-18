@@ -1,5 +1,7 @@
 package com.simpleodonto.consulta.service;
 
+import com.simpleodonto.historiaclinica.acceso.AccionAcceso;
+import com.simpleodonto.historiaclinica.acceso.AccesoHistoriaClinicaService;
 import com.simpleodonto.consulta.domain.Consulta;
 import com.simpleodonto.consulta.domain.ConsultaArchivo;
 import com.simpleodonto.consulta.domain.ConsultaCambio;
@@ -69,6 +71,7 @@ public class ConsultaService {
     private final IngresoService            ingresoService;
     private final IngresoRepository         ingresoRepository;
     private final ImagenProcesador          imagenProcesador;
+    private final AccesoHistoriaClinicaService accesoService;
 
     /**
      * Hora de Argentina, explícita: el server de prod corre en UTC y estos timestamps se muestran
@@ -249,10 +252,12 @@ public class ConsultaService {
     }
 
     /** Descarga un adjunto, incluidos los quitados (se ven desde el historial de cambios). */
-    public ResponseEntity<byte[]> descargarArchivo(Long consultaId, Long archivoId, Profesional profesional) {
-        findOwned(consultaId, profesional);
+    public ResponseEntity<byte[]> descargarArchivo(Long consultaId, Long archivoId, Profesional profesional,
+                                                   AccesoHistoriaClinicaService.Origen origen) {
+        Consulta consulta = findOwned(consultaId, profesional);
         ConsultaArchivo ca = consultaArchivoRepository.findByIdAndConsultaId(archivoId, consultaId)
                 .orElseThrow(() -> new EntityNotFoundException("Archivo no encontrado"));
+        accesoService.registrar(origen, consulta.getPaciente().getId(), AccionAcceso.DESCARGAR_ADJUNTO, ca.getNombre());
         // attachment (no inline) + nombre escapado por ContentDisposition: el nombre lo eligió quien
         // subió el archivo, no puede romper el header ni hacer que el navegador lo renderice.
         String nombre = ca.getNombre() != null ? ca.getNombre() : "archivo";

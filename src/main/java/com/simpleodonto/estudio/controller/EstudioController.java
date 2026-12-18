@@ -1,5 +1,7 @@
 package com.simpleodonto.estudio.controller;
 
+import com.simpleodonto.historiaclinica.acceso.AccionAcceso;
+import com.simpleodonto.historiaclinica.acceso.AccesoHistoriaClinicaService;
 import com.simpleodonto.estudio.dto.EstudioDetalleResponse;
 import com.simpleodonto.estudio.dto.EstudioResponse;
 import com.simpleodonto.estudio.dto.EstudioUpdateRequest;
@@ -30,6 +32,7 @@ public class EstudioController {
     private final EstudioService    estudioService;
     private final TokenService      tokenService;
     private final ImagenProcesador  imagenProcesador;
+    private final AccesoHistoriaClinicaService accesoService;
 
     @GetMapping
     public Page<EstudioResponse> listar(
@@ -46,7 +49,11 @@ public class EstudioController {
 
     @GetMapping("/{id}")
     public EstudioDetalleResponse obtener(@PathVariable Long id, HttpServletRequest request) {
-        return estudioService.obtener(id, tokenService.resolve(request));
+        Profesional profesional = tokenService.resolve(request);
+        EstudioDetalleResponse estudio = estudioService.obtener(id, profesional);
+        accesoService.registrar(AccesoHistoriaClinicaService.Origen.de(profesional, request),
+                estudio.pacienteId(), AccionAcceso.VER_ESTUDIO, estudio.nombre());
+        return estudio;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

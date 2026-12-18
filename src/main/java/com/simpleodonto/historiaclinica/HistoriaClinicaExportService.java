@@ -1,5 +1,7 @@
 package com.simpleodonto.historiaclinica;
 
+import com.simpleodonto.historiaclinica.acceso.AccionAcceso;
+import com.simpleodonto.historiaclinica.acceso.AccesoHistoriaClinicaService;
 import com.simpleodonto.paciente.repository.PacienteRepository;
 import com.simpleodonto.profesional.domain.Profesional;
 import com.simpleodonto.profesional.repository.ProfesionalRepository;
@@ -35,12 +37,14 @@ public class HistoriaClinicaExportService {
     private final HistoriaClinicaPdfService pdfService;
     private final PacienteRepository        pacienteRepository;
     private final ProfesionalRepository     profesionalRepository;
+    private final AccesoHistoriaClinicaService accesoService;
 
     public String nombreArchivo() {
         return "historias-clinicas-" + LocalDateTime.now(ZONA_AR).toLocalDate() + ".zip";
     }
 
-    public void exportarTodas(Profesional profesional, OutputStream destino) throws IOException {
+    public void exportarTodas(Profesional profesional, AccesoHistoriaClinicaService.Origen origen,
+                              OutputStream destino) throws IOException {
         List<Long> pacienteIds = pacienteRepository.findIdsByProfesionalId(profesional.getId());
         StringBuilder indice = new StringBuilder()
                 .append("Historias clínicas exportadas desde HolaDoc\n")
@@ -75,6 +79,7 @@ public class HistoriaClinicaExportService {
             zip.closeEntry();
         }
         registrarExportacion(profesional.getId());
+        accesoService.registrarVarios(origen, pacienteIds, AccionAcceso.EXPORTAR_TODAS);
         log.info("[ExportHC] profesional={} exportó {} historias clínicas ({} con error)", profesional.getId(), pacienteIds.size(), errores);
     }
 

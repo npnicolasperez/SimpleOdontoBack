@@ -1,5 +1,6 @@
 package com.simpleodonto.cuenta;
 
+import com.simpleodonto.historiaclinica.acceso.AccesoHistoriaClinicaService;
 import com.simpleodonto.historiaclinica.HistoriaClinicaExportService;
 import com.simpleodonto.profesional.domain.Profesional;
 import com.simpleodonto.shared.security.TokenService;
@@ -30,7 +31,9 @@ public class CuentaController {
     @GetMapping("/historias-clinicas.zip")
     public ResponseEntity<StreamingResponseBody> exportarHistoriasClinicas(HttpServletRequest request) {
         Profesional profesional = tokenService.resolve(request);
-        StreamingResponseBody cuerpo = out -> exportService.exportarTodas(profesional, out);
+        // El request no se puede usar dentro del streaming (otro hilo): se captura antes.
+        AccesoHistoriaClinicaService.Origen origen = AccesoHistoriaClinicaService.Origen.de(profesional, request);
+        StreamingResponseBody cuerpo = out -> exportService.exportarTodas(profesional, origen, out);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/zip"))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
