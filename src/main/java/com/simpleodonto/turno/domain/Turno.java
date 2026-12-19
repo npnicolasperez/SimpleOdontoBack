@@ -49,4 +49,9 @@ public class Turno extends BaseEntity {
 
     @Column(name = "google_event_id")
     private String googleEventId;
+
+    /** El turno se modificó y el cambio todavía no llegó a Google (calendario desconectado o error). */
+    @Column(name = "sync_pendiente", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean syncPendiente = false;
 }

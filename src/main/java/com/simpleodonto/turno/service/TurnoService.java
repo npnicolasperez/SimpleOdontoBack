@@ -55,11 +55,8 @@ public class TurnoService {
 
         turno = turnoRepository.save(turno);
 
-        String googleEventId = googleCalendarService.crearEvento(profesional, turno);
-        if (googleEventId != null) {
-            turno.setGoogleEventId(googleEventId);
-            turno = turnoRepository.save(turno);
-        }
+        googleCalendarService.crearEvento(profesional, turno);
+        turno = turnoRepository.save(turno);
 
         return toResponse(turno);
     }
@@ -78,6 +75,7 @@ public class TurnoService {
 
         turno = turnoRepository.save(turno);
         googleCalendarService.actualizarEvento(profesional, turno);
+        turno = turnoRepository.save(turno);
 
         return toResponse(turno);
     }
@@ -88,6 +86,7 @@ public class TurnoService {
         turno.setEstado(estado);
         turno = turnoRepository.save(turno);
         googleCalendarService.actualizarEvento(profesional, turno);
+        turno = turnoRepository.save(turno);
         return toResponse(turno);
     }
 

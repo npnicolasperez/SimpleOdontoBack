@@ -31,16 +31,34 @@ public class CalendarController {
 
     @GetMapping("/callback")
     public ResponseEntity<Void> callback(
-            @RequestParam String code,
-            @RequestParam String state) {
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) String state) {
         try {
-            String redirectUrl = googleCalendarService.handleCallback(code, state);
-            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
+            // Si el usuario cancela en la pantalla de Google, vuelve con ?error=access_denied y sin code.
+            if (code == null || state == null) throw new IllegalArgumentException("autorización cancelada o incompleta");
+            Long profesionalId = googleCalendarService.handleCallback(code, state);
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(googleCalendarService.getFrontendUrl() + "?calendarConectado=true"
+                            + ponerAlDia(profesionalId))).build();
         } catch (Exception e) {
             log.error("Error en callback de Google Calendar: {}", e.getMessage());
             String errorUrl = googleCalendarService.getFrontendUrl() + "?calendarError=true";
             return ResponseEntity.status(HttpStatus.FOUND)
                     .location(URI.create(errorUrl)).build();
+        }
+    }
+
+    /**
+     * Envía lo que quedó sin sincronizar mientras estuvo desconectado. La conexión ya quedó guardada:
+     * un error acá no la deshace, solo se informa al front.
+     */
+    private String ponerAlDia(Long profesionalId) {
+        try {
+            var resultado = googleCalendarService.sincronizarPendientes(profesionalId, true);
+            return "&sincronizados=" + resultado.enviados() + "&fallidos=" + resultado.fallidos();
+        } catch (Exception e) {
+            log.error("[CalSync] Error en la puesta al día del profesional {}: {}", profesionalId, e.getMessage(), e);
+            return "&syncError=true";
         }
     }
 

@@ -1,5 +1,6 @@
 package com.simpleodonto.calendario.service;
 
+import com.simpleodonto.calendario.repository.EventoBorradoPendienteRepository;
 import com.simpleodonto.profesional.domain.Profesional;
 import com.simpleodonto.profesional.repository.ProfesionalRepository;
 import com.simpleodonto.turno.repository.TurnoRepository;
@@ -19,7 +20,8 @@ class GoogleCalendarWebhookTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        service = spy(new GoogleCalendarService(profesionales, mock(TurnoRepository.class)));
+        service = spy(new GoogleCalendarService(profesionales, mock(TurnoRepository.class),
+                mock(EventoBorradoPendienteRepository.class)));
         doNothing().when(service).sincronizarCambios(any());
         profesional.setGoogleCalendarChannelToken("secreto");
         when(profesionales.findByGoogleCalendarChannelId("canal")).thenReturn(Optional.of(profesional));
