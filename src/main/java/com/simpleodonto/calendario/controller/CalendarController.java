@@ -47,9 +47,10 @@ public class CalendarController {
     @PostMapping("/webhook")
     public ResponseEntity<Void> webhook(
             @RequestHeader(value = "X-Goog-Channel-ID",    required = false) String channelId,
+            @RequestHeader(value = "X-Goog-Channel-Token", required = false) String channelToken,
             @RequestHeader(value = "X-Goog-Resource-State",required = false) String resourceState) {
         if (channelId != null) {
-            googleCalendarService.procesarWebhook(channelId, resourceState);
+            googleCalendarService.procesarWebhook(channelId, channelToken, resourceState);
         }
         return ResponseEntity.ok().build();
     }

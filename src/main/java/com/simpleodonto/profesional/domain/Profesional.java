@@ -50,6 +50,10 @@ public class Profesional extends BaseEntity {
     @Column(name = "google_calendar_resource_id")
     private String googleCalendarResourceId;
 
+    /** Secreto que Google devuelve en cada aviso del webhook (X-Goog-Channel-Token). Uno por canal. */
+    @Column(name = "google_calendar_channel_token", length = 64)
+    private String googleCalendarChannelToken;
+
     @Column(name = "google_calendar_webhook_expiry")
     private Long googleCalendarWebhookExpiry;
 

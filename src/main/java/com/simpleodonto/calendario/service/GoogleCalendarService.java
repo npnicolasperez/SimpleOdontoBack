@@ -23,8 +23,12 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
@@ -184,6 +188,7 @@ public class GoogleCalendarService {
         profesional.setGoogleCalendarRefreshToken(null);
         profesional.setGoogleCalendarChannelId(null);
         profesional.setGoogleCalendarResourceId(null);
+        profesional.setGoogleCalendarChannelToken(null);
         profesional.setGoogleCalendarSyncToken(null);
         profesional.setGoogleCalendarWebhookExpiry(null);
         profesionalRepository.save(profesional);
@@ -201,8 +206,12 @@ public class GoogleCalendarService {
 
     // ── Webhook ────────────────────────────────────────────────────────────
 
+    /**
+     * El endpoint es público: solo se procesa si el aviso trae el token que generamos al registrar el
+     * canal (ver registrarWebhook). Un canal sin token guardado se rechaza.
+     */
     @Transactional
-    public void procesarWebhook(String channelId, String resourceState) {
+    public void procesarWebhook(String channelId, String channelToken, String resourceState) {
         log.info("[CalSync] Webhook recibido. channelId={}, resourceState={}", channelId, resourceState);
         if ("sync".equals(resourceState)) {
             log.info("[CalSync] Es webhook 'sync' inicial — se ignora.");
@@ -215,6 +224,10 @@ public class GoogleCalendarService {
             return;
         }
         Profesional profesional = optProf.get();
+        if (!tokenCoincide(profesional.getGoogleCalendarChannelToken(), channelToken)) {
+            log.warn("[CalSync] Token de canal inválido para profesional {} — se ignora el aviso.", profesional.getId());
+            return;
+        }
         log.info("[CalSync] Profesional encontrado: id={}, email={}", profesional.getId(), profesional.getEmail());
         try {
             sincronizarCambios(profesional);
@@ -328,9 +341,11 @@ public class GoogleCalendarService {
     private void registrarWebhook(Profesional profesional, String refreshToken) throws Exception {
         Calendar service = buildCalendarClient(refreshToken);
         String channelId = UUID.randomUUID().toString();
+        String channelToken = generarToken();
 
         Channel channel = new Channel()
                 .setId(channelId)
+                .setToken(channelToken)
                 .setType("web_hook")
                 .setAddress(baseUrl + "/api/calendar/webhook");
 
@@ -338,9 +353,22 @@ public class GoogleCalendarService {
 
         profesional.setGoogleCalendarChannelId(response.getId());
         profesional.setGoogleCalendarResourceId(response.getResourceId());
+        profesional.setGoogleCalendarChannelToken(channelToken);
         profesional.setGoogleCalendarWebhookExpiry(response.getExpiration());
         profesional.setGoogleCalendarSyncToken(null);
         profesionalRepository.save(profesional);
+    }
+
+    private static String generarToken() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** Comparación en tiempo constante. */
+    private static boolean tokenCoincide(String esperado, String recibido) {
+        return esperado != null && recibido != null && MessageDigest.isEqual(
+                esperado.getBytes(StandardCharsets.UTF_8), recibido.getBytes(StandardCharsets.UTF_8));
     }
 
     private GoogleAuthorizationCodeFlow buildFlow() throws Exception {
