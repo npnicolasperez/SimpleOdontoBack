@@ -19,6 +19,9 @@ public enum PlanContratado {
     /** Finanzas completa: resumen, movimientos, pendientes, egresos, estadística y cobro de OS en lote. */
     public boolean incluyeFinanzas() { return this != INICIAL; }
 
+    /** Estudios: editor de radiografías (anotaciones, mediciones, calibración). */
+    public boolean incluyeEditorEstudios() { return this != INICIAL; }
+
     /** Cuántos consultorios puede cargar; null = sin límite. */
     public Integer maxConsultorios() { return this == INICIAL ? 1 : null; }
 }

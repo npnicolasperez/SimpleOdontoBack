@@ -1,7 +1,8 @@
 package com.simpleodonto.notification.service;
 
 import com.simpleodonto.admin.dto.AdminMetricsReport;
-import com.simpleodonto.profesional.domain.PlanSolicitado;
+import com.simpleodonto.plan.service.PrecioPlanService;
+import com.simpleodonto.profesional.domain.PlanContratado;
 import com.simpleodonto.profesional.domain.Profesional;
 import com.simpleodonto.shared.security.AdminEmails;
 import lombok.RequiredArgsConstructor;
@@ -21,18 +22,14 @@ import java.util.List;
 @Slf4j
 public class AdminNotificationService {
 
-    private final EmailService emailService;
-    private final AdminEmails  adminEmails;
+    private final EmailService      emailService;
+    private final AdminEmails       adminEmails;
+    private final PrecioPlanService precioPlanService;
 
     @Value("${app.base-url}")
     private String baseUrl;
 
-    // Precios de los planes — fuente de verdad del back. Cambiar acá si actualiza el pricing;
-    // el front tiene su propia copia en App.jsx (constantes PLAN_MENSUAL_PRECIO / PLAN_ANUAL_PRECIO).
-    private static final int PLAN_MENSUAL_PRECIO = 28_900;
-    private static final int PLAN_ANUAL_PRECIO   = 21_900;
-    private static final int PLAN_ANUAL_TOTAL    = PLAN_ANUAL_PRECIO * 12;
-    private static final int PLAN_AHORRO_PCT     = Math.round((1f - (float) PLAN_ANUAL_PRECIO / PLAN_MENSUAL_PRECIO) * 100);
+    // Los precios de los planes viven en la base (pantalla "Precios" de los admins).
     private static String fmtPrecio(int n) { return String.format("%,d", n).replace(',', '.'); }
 
     /**
@@ -56,28 +53,19 @@ public class AdminNotificationService {
         String urlAprobarProfesional = urlAprobar + "&plan=PROFESIONAL";
         String urlRechazar      = base + "/api/auth/invitacion/rechazar?token=" + tokenRechazar;
 
-        // Copy plan-específico. Si el registro es previo a esta feature (plan null), asumimos mensual.
-        PlanSolicitado plan = profesional.getPlanSolicitado() != null ? profesional.getPlanSolicitado() : PlanSolicitado.MENSUAL;
+        // Plan elegido en la landing, con el precio actual cargado por los admins.
+        PlanContratado elegido = profesional.getPlanContratado();
         String planLabelAdmin;   // Para el panel del admin (con precio)
-        String planFraseCobro;   // Para el mensaje al cliente ("... del plan mensual ($31.900)")
-        String planBulletCobro;  // Bullet en "Cómo funciona la suscripción"
-        switch (plan) {
-            case ANUAL -> {
-                planLabelAdmin  = "Anual — $" + fmtPrecio(PLAN_ANUAL_PRECIO) + "/mes ($" + fmtPrecio(PLAN_ANUAL_TOTAL) + " al año, pago único)";
-                planFraseCobro  = "del plan anual ($" + fmtPrecio(PLAN_ANUAL_TOTAL) + " por 12 meses, ahorro de ~" + PLAN_AHORRO_PCT + "% vs mensual)";
-                planBulletCobro = "Es un único pago por el año completo; no hay renovación automática hasta cumplir los 12 meses.";
-            }
-            case MENSUAL -> {
-                planLabelAdmin  = "Mensual — $" + fmtPrecio(PLAN_MENSUAL_PRECIO) + "/mes";
-                planFraseCobro  = "del plan mensual ($" + fmtPrecio(PLAN_MENSUAL_PRECIO) + " por mes)";
-                planBulletCobro = "El primer débito automático se realiza recién el día 5 del mes siguiente, y a partir de ahí cada día 5 de cada mes.";
-            }
-            default -> {
-                planLabelAdmin  = "No especificado";
-                planFraseCobro  = "de la suscripción";
-                planBulletCobro = "El primer débito automático se realiza recién el día 5 del mes siguiente, y a partir de ahí cada día 5 de cada mes.";
-            }
+        String planFraseCobro;   // Para el mensaje al cliente ("... del plan Inicial ($32.900 por mes)")
+        if (elegido != null) {
+            String precio = fmtPrecio(precioPlanService.precio(elegido));
+            planLabelAdmin = elegido.etiqueta() + " — $" + precio + "/mes";
+            planFraseCobro = "del plan " + elegido.etiqueta() + " ($" + precio + " por mes)";
+        } else {
+            planLabelAdmin = "No especificado";
+            planFraseCobro = "de la suscripción";
         }
+        String planBulletCobro = "El primer débito automático se realiza recién el día 5 del mes siguiente, y a partir de ahí cada día 5 de cada mes.";
 
         // Mensaje listo para copiar/pegar en la respuesta manual al profesional
         String mensajeListo = """
@@ -92,7 +80,7 @@ public class AdminNotificationService {
             Importante: una vez que hayas realizado el pago, te pedimos que respondas este mismo mail con un breve "Listo, pagué" (o similar). Queremos activar tu cuenta lo antes posible, sin tener que esperar la confirmación automática de Mercado Pago.
 
             Cómo funciona la suscripción:
-            • Tenés 7 días de prueba gratis desde que activamos tu cuenta, para que puedas conocer todas las funcionalidades con tranquilidad.
+            • Tenés 15 días de prueba gratis desde que activamos tu cuenta, para que puedas conocer todas las funcionalidades con tranquilidad.
             • %s
             • No hay ningún tipo de compromiso ni permanencia mínima: si en algún momento decidís no continuar, podés solicitar la baja respondiendo este mismo mail y cancelamos la suscripción de inmediato.
 
@@ -124,7 +112,7 @@ public class AdminNotificationService {
 
               <div style="margin-top: 28px; padding: 20px; background: #fff; border: 1px solid #e7e5e4; border-radius: 8px; text-align: center;">
                 <div style="font-weight: 600; color: #111; font-size: 14px; margin-bottom: 6px;">Cuando confirmes el pago</div>
-                <p style="color: #555; font-size: 13px; margin: 0 0 16px; line-height: 1.5;">Clickeá <strong>Aprobar</strong> con el plan que contrató y la cuenta queda activa al instante. El plan Inicial no incluye Finanzas y permite un solo consultorio. Si finalmente no vas a habilitarla, usá <strong>Rechazar</strong> para descartar el registro.</p>
+                <p style="color: #555; font-size: 13px; margin: 0 0 16px; line-height: 1.5;">Clickeá <strong>Aprobar</strong> con el plan que contrató y la cuenta queda activa al instante. El plan Inicial no incluye Finanzas ni el editor de radiografías, y permite un solo consultorio. Si finalmente no vas a habilitarla, usá <strong>Rechazar</strong> para descartar el registro.</p>
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 auto;"><tr>
                   <td style="padding: 0 6px 10px;">
                     <a href="%s" style="display: inline-block; background: #16a34a; color: #fff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px;">✓ Aprobar · Plan Inicial</a>
@@ -451,7 +439,7 @@ public class AdminNotificationService {
             </div>
             """.formatted(
                 escape(p.getNombre()), escape(p.getApellido()), escape(p.getEmail()),
-                p.getPlanSolicitado() != null ? p.getPlanSolicitado().name() : "—",
+                p.planEfectivo().etiqueta(),
                 cantidadPacientes,
                 p.getUltimaExportacionHcEn() != null ? p.getUltimaExportacionHcEn().format(f) : "—",
                 p.getBajaSolicitadaEn() != null ? p.getBajaSolicitadaEn().format(f) : "—",

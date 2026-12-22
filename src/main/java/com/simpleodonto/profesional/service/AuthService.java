@@ -124,6 +124,7 @@ public class AuthService {
                 .perfilCompleto(false)
                 .estado(EstadoProfesional.PENDIENTE)
                 .planSolicitado(req.plan())
+                .planContratado(req.planContratado()) // el admin lo confirma (o cambia) al aprobar desde el mail
                 .build();
         Profesional saved = profesionalRepository.save(nuevo);
 

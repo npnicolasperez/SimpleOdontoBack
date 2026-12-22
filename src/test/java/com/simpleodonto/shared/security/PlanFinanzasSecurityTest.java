@@ -93,6 +93,23 @@ class PlanFinanzasSecurityTest {
     }
 
     @Test
+    void inicialNoEntraAlEditorDeRadiografias() throws Exception {
+        sesionCon(PlanContratado.INICIAL);
+        for (String url : List.of("/api/estudios", "/api/estudios/5", "/api/estudios/paciente/3")) {
+            pedir(url).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error").value("El editor de radiografías no está incluido en tu plan."));
+        }
+    }
+
+    @Test
+    void profesionalNoEsBloqueadoEnEstudios() throws Exception {
+        sesionCon(PlanContratado.PROFESIONAL);
+        // El controller de estudios no está en este test: solo importa que la seguridad no lo frene.
+        pedir("/api/estudios/paciente/3").andExpect(r -> org.assertj.core.api.Assertions
+                .assertThat(r.getResponse().getStatus()).isNotEqualTo(403));
+    }
+
+    @Test
     void sinSesionSigueSiendo401() throws Exception {
         mvc.perform(get("/api/finanzas/resumen")).andExpect(status().isUnauthorized());
     }

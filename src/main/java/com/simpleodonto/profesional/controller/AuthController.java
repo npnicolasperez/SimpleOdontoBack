@@ -30,7 +30,9 @@ public class AuthController {
         if (!turnstileService.verify(req.turnstileToken())) {
             throw new IllegalArgumentException("Verificación anti-bot fallida");
         }
-        authService.invitar(new InvitarRequest(req.email(), req.nombre(), req.apellido(), req.plan()));
+        authService.invitar(new InvitarRequest(req.email(), req.nombre(), req.apellido(), req.plan(),
+                // Desde la landing solo se elige Inicial o Profesional; el Consultorio se arma a mano.
+                req.planContratado() == PlanContratado.CONSULTORIO ? null : req.planContratado()));
         return ResponseEntity.ok().build();
     }
 

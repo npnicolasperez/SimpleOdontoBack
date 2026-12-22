@@ -35,6 +35,12 @@ public class SecurityConfig {
         "/api/finanzas/**", "/api/cobros-os", "/api/cobros-os/**", "/api/dashboard/ingresos-anuales",
     };
 
+    /** Permiso que da el plan cuando incluye el editor de radiografías (módulo Estudios). */
+    public static final String FUNCION_ESTUDIOS = "FUNCION_ESTUDIOS";
+
+    /** Módulo Estudios (editor de radiografías). Los adjuntos de las consultas no son esto: están en todos los planes. */
+    static final String[] RUTAS_ESTUDIOS = { "/api/estudios", "/api/estudios/**" };
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Bean
@@ -49,12 +55,15 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,   "/api/auth/google", "/api/auth/registro", "/api/auth/solicitar-guia").permitAll()
                 .requestMatchers(HttpMethod.GET,    "/api/auth/invitacion/aprobar", "/api/auth/invitacion/rechazar").permitAll()
                 .requestMatchers(HttpMethod.GET,    "/api/calendar/callback").permitAll()
+                .requestMatchers(HttpMethod.GET,    "/api/planes/precios").permitAll()
+                .requestMatchers(HttpMethod.PUT,    "/api/planes/precios").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST,   "/api/calendar/webhook").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST,   "/api/auth/activar").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST,   "/api/especialidades").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/especialidades/**").hasRole("ADMIN")
                 .requestMatchers(RUTAS_FINANZAS).hasAuthority(FUNCION_FINANZAS)
+                .requestMatchers(RUTAS_ESTUDIOS).hasAuthority(FUNCION_ESTUDIOS)
                 .anyRequest().authenticated())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(authenticationEntryPoint())
@@ -81,8 +90,9 @@ public class SecurityConfig {
             res.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
             res.setContentType(MediaType.APPLICATION_JSON_VALUE);
             res.setCharacterEncoding("UTF-8");
-            res.getWriter().write(finanzas
-                    ? "{\"error\":\"Finanzas no está incluido en tu plan.\"}"
+            boolean estudios = uri.startsWith("/api/estudios");
+            res.getWriter().write(finanzas ? "{\"error\":\"Finanzas no está incluido en tu plan.\"}"
+                    : estudios ? "{\"error\":\"El editor de radiografías no está incluido en tu plan.\"}"
                     : "{\"error\":\"Acceso denegado\"}");
         };
     }

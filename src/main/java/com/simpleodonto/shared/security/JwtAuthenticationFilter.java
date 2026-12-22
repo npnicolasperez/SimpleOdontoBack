@@ -66,6 +66,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (profesional.planEfectivo().incluyeFinanzas()) {
             authorities.add(new SimpleGrantedAuthority(SecurityConfig.FUNCION_FINANZAS));
         }
+        if (profesional.planEfectivo().incluyeEditorEstudios()) {
+            authorities.add(new SimpleGrantedAuthority(SecurityConfig.FUNCION_ESTUDIOS));
+        }
         var auth = new UsernamePasswordAuthenticationToken(email, null, authorities);
         SecurityContextHolder.getContext().setAuthentication(auth);
 
