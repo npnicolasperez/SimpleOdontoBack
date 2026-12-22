@@ -52,6 +52,8 @@ public class AdminNotificationService {
         String googleConsoleUrl = "https://console.cloud.google.com/auth/audience?project=simpleodonto";
         String base             = baseUrl != null && !baseUrl.isBlank() ? baseUrl.replaceAll("/$", "") : "https://api.holadocapp.com";
         String urlAprobar       = base + "/api/auth/invitacion/aprobar?token="  + tokenAprobar;
+        String urlAprobarInicial     = urlAprobar + "&plan=INICIAL";
+        String urlAprobarProfesional = urlAprobar + "&plan=PROFESIONAL";
         String urlRechazar      = base + "/api/auth/invitacion/rechazar?token=" + tokenRechazar;
 
         // Copy plan-específico. Si el registro es previo a esta feature (plan null), asumimos mensual.
@@ -122,16 +124,17 @@ public class AdminNotificationService {
 
               <div style="margin-top: 28px; padding: 20px; background: #fff; border: 1px solid #e7e5e4; border-radius: 8px; text-align: center;">
                 <div style="font-weight: 600; color: #111; font-size: 14px; margin-bottom: 6px;">Cuando confirmes el pago</div>
-                <p style="color: #555; font-size: 13px; margin: 0 0 16px; line-height: 1.5;">Clickeá <strong>Aprobar</strong> y la cuenta queda activa al instante. Si finalmente no vas a habilitarla, usá <strong>Rechazar</strong> para descartar el registro.</p>
+                <p style="color: #555; font-size: 13px; margin: 0 0 16px; line-height: 1.5;">Clickeá <strong>Aprobar</strong> con el plan que contrató y la cuenta queda activa al instante. El plan Inicial no incluye Finanzas y permite un solo consultorio. Si finalmente no vas a habilitarla, usá <strong>Rechazar</strong> para descartar el registro.</p>
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 auto;"><tr>
-                  <td style="padding-right: 8px;">
-                    <a href="%s" style="display: inline-block; background: #16a34a; color: #fff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px;">✓ Aprobar cuenta</a>
+                  <td style="padding: 0 6px 10px;">
+                    <a href="%s" style="display: inline-block; background: #16a34a; color: #fff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px;">✓ Aprobar · Plan Inicial</a>
                   </td>
-                  <td style="padding-left: 8px;">
-                    <a href="%s" style="display: inline-block; background: #fff; color: #dc2626; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px; border: 1.5px solid #dc2626;">✕ Rechazar</a>
+                  <td style="padding: 0 6px 10px;">
+                    <a href="%s" style="display: inline-block; background: #16a34a; color: #fff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px;">✓ Aprobar · Plan Profesional</a>
                   </td>
                 </tr></table>
-                <div style="margin-top: 12px; font-size: 11px; color: #888;">Los botones expiran en 7 días.</div>
+                <a href="%s" style="display: inline-block; background: #fff; color: #dc2626; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 13px; border: 1.5px solid #dc2626;">✕ Rechazar</a>
+                <div style="margin-top: 12px; font-size: 11px; color: #888;">Los botones expiran en 7 días. El plan se elige una sola vez: para cambiarlo después hay que hacerlo a mano.</div>
               </div>
 
               <div style="margin-top: 24px; padding: 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px;">
@@ -152,7 +155,8 @@ public class AdminNotificationService {
                 escape(profesional.getEmail()),
                 escape(planLabelAdmin),
                 escape(mensajeListo),
-                escape(urlAprobar),
+                escape(urlAprobarInicial),
+                escape(urlAprobarProfesional),
                 escape(urlRechazar),
                 escape(profesional.getEmail()),
                 googleConsoleUrl);

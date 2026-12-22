@@ -24,6 +24,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    /** Permiso que da el plan cuando incluye Finanzas (lo asigna JwtAuthenticationFilter). */
+    public static final String FUNCION_FINANZAS = "FUNCION_FINANZAS";
+
+    /**
+     * Pantalla de Finanzas (el plan Inicial no la incluye). NO incluye lo que usa la consulta para
+     * registrar el cobro (medios de pago, obras sociales, consultorios): eso está en todos los planes.
+     */
+    static final String[] RUTAS_FINANZAS = {
+        "/api/finanzas/**", "/api/cobros-os", "/api/cobros-os/**", "/api/dashboard/ingresos-anuales",
+    };
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Bean
@@ -43,6 +54,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,   "/api/auth/activar").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST,   "/api/especialidades").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/especialidades/**").hasRole("ADMIN")
+                .requestMatchers(RUTAS_FINANZAS).hasAuthority(FUNCION_FINANZAS)
                 .anyRequest().authenticated())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(authenticationEntryPoint())
@@ -63,9 +75,15 @@ public class SecurityConfig {
     @Bean
     public AccessDeniedHandler accessDeniedHandler() {
         return (req, res, exc) -> {
+            String uri = req.getRequestURI();
+            boolean finanzas = uri.startsWith("/api/finanzas") || uri.startsWith("/api/cobros-os")
+                    || uri.equals("/api/dashboard/ingresos-anuales");
             res.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
             res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            res.getWriter().write("{\"error\":\"Acceso denegado\"}");
+            res.setCharacterEncoding("UTF-8");
+            res.getWriter().write(finanzas
+                    ? "{\"error\":\"Finanzas no está incluido en tu plan.\"}"
+                    : "{\"error\":\"Acceso denegado\"}");
         };
     }
 

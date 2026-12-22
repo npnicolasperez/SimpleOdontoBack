@@ -62,6 +62,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (adminEmails.isAdmin(email)) {
             authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
         }
+        // Funciones según el plan. Se lee de la base en cada request: un cambio de plan rige al instante.
+        if (profesional.planEfectivo().incluyeFinanzas()) {
+            authorities.add(new SimpleGrantedAuthority(SecurityConfig.FUNCION_FINANZAS));
+        }
         var auth = new UsernamePasswordAuthenticationToken(email, null, authorities);
         SecurityContextHolder.getContext().setAuthentication(auth);
 

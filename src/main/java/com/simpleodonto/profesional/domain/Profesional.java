@@ -71,6 +71,19 @@ public class Profesional extends BaseEntity {
     private PlanSolicitado planSolicitado;
 
     /**
+     * Plan comercial (Inicial / Profesional / Consultorio): qué funciones ve. Lo elige el admin al
+     * aprobar la cuenta desde el mail. Null = Profesional: las cuentas anteriores a los planes
+     * conservan todo. Para decidir permisos usar {@link #planEfectivo()}.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "plan_contratado", columnDefinition = "varchar(20)")
+    private PlanContratado planContratado;
+
+    public PlanContratado planEfectivo() {
+        return planContratado != null ? planContratado : PlanContratado.PROFESIONAL;
+    }
+
+    /**
      * Si != null, el profesional pidió la baja de la cuenta en ese momento (hora AR). La baja NO es
      * automática: la procesa el admin a mano (cancelar la suscripción en MercadoPago y, después del
      * plazo, eliminar los datos). Mientras tanto la cuenta sigue funcionando.

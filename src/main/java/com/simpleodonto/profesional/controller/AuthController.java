@@ -1,5 +1,6 @@
 package com.simpleodonto.profesional.controller;
 
+import com.simpleodonto.profesional.domain.PlanContratado;
 import com.simpleodonto.profesional.dto.*;
 import com.simpleodonto.profesional.service.AuthService;
 import com.simpleodonto.shared.security.TokenService;
@@ -61,12 +62,24 @@ public class AuthController {
      * click en un mail cliente, no desde la SPA.
      */
     @GetMapping(value = "/invitacion/aprobar", produces = org.springframework.http.MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> aprobarInvitacion(@RequestParam String token) {
+    public ResponseEntity<String> aprobarInvitacion(@RequestParam String token,
+                                                    @RequestParam(required = false) String plan) {
         try {
-            var p = authService.aprobarInvitacion(token);
+            // Mails anteriores a los planes no traen "plan": la cuenta queda como Profesional (null).
+            PlanContratado elegido = null;
+            if (plan != null && !plan.isBlank()) {
+                try { elegido = PlanContratado.valueOf(plan.trim().toUpperCase()); }
+                catch (IllegalArgumentException e) { throw new IllegalArgumentException("Plan inválido: " + plan); }
+            }
+            var p = authService.aprobarInvitacion(token, elegido);
+            String nombre = "<strong>" + escapeHtml(p.getNombre()) + " " + escapeHtml(p.getApellido()) + "</strong>";
+            String planHtml = "<strong>plan " + p.planEfectivo().etiqueta() + "</strong>";
+            String aviso = elegido != null && elegido != p.planEfectivo()
+                    ? "<br><br>Ya estaba aprobada, así que el plan no se cambió. Si hay que cambiarlo, hacelo a mano."
+                    : "";
             return ResponseEntity.ok(renderAccionOk(
                     "Cuenta aprobada",
-                    "La cuenta de <strong>" + escapeHtml(p.getNombre()) + " " + escapeHtml(p.getApellido()) + "</strong> quedó activada. Ya puede loguearse con Google en <a href=\"https://holadocapp.com\">holadocapp.com</a>.",
+                    "La cuenta de " + nombre + " está activa con el " + planHtml + ". Ya puede loguearse con Google en <a href=\"https://holadocapp.com\">holadocapp.com</a>." + aviso,
                     "#16a34a", "✓"));
         } catch (Exception e) {
             return ResponseEntity.status(400).body(renderAccionError("No se pudo aprobar", e.getMessage()));

@@ -26,7 +26,7 @@ public class CuentaService {
 
     public record CuentaResponse(
             String nombre, String apellido, String email, String especialidad, String plan,
-            long cantidadPacientes, LocalDateTime ultimaExportacionHcEn,
+            String planContratado, long cantidadPacientes, LocalDateTime ultimaExportacionHcEn,
             LocalDateTime bajaSolicitadaEn, String motivoBaja) {}
 
     public record SolicitarBajaRequest(String motivo, boolean confirmoDescarga) {}
@@ -38,6 +38,7 @@ public class CuentaService {
                 p.getNombre(), p.getApellido(), p.getEmail(),
                 p.getEspecialidad() != null ? p.getEspecialidad().getNombre() : null,
                 p.getPlanSolicitado() != null ? p.getPlanSolicitado().name() : null,
+                p.planEfectivo().name(),
                 pacienteRepository.countByProfesionalId(p.getId()),
                 p.getUltimaExportacionHcEn(), p.getBajaSolicitadaEn(), p.getMotivoBaja());
     }

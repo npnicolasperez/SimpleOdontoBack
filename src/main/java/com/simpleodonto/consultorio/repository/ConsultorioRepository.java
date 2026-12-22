@@ -9,4 +9,5 @@ import java.util.Optional;
 public interface ConsultorioRepository extends JpaRepository<Consultorio, Long> {
     List<Consultorio> findByProfesionalId(Long profesionalId);
     Optional<Consultorio> findByIdAndProfesionalId(Long id, Long profesionalId);
+    long countByProfesionalId(Long profesionalId);
 }

@@ -35,6 +35,14 @@ public class ConsultorioService {
 
     @Transactional
     public ConsultorioResponse crear(ConsultorioRequest req, Profesional profesional) {
+        // Límite del plan (el Inicial incluye uno solo). Si bajó de plan con más cargados, los conserva
+        // y sigue usándolos: solo no puede sumar nuevos.
+        Integer max = profesional.planEfectivo().maxConsultorios();
+        if (max != null && consultorioRepository.countByProfesionalId(profesional.getId()) >= max) {
+            throw new IllegalStateException("Tu plan " + profesional.planEfectivo().etiqueta() + " incluye "
+                    + (max == 1 ? "un solo consultorio" : max + " consultorios")
+                    + ". Para sumar otro, pasate al plan Profesional.");
+        }
         Consultorio consultorio = Consultorio.builder()
                 .profesional(profesional)
                 .nombre(req.nombre())

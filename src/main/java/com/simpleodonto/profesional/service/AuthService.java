@@ -7,6 +7,7 @@ import com.google.api.client.json.gson.GsonFactory;
 import com.simpleodonto.finanzas.service.MedioPagoService;
 import com.simpleodonto.profesional.domain.Especialidad;
 import com.simpleodonto.profesional.domain.EstadoProfesional;
+import com.simpleodonto.profesional.domain.PlanContratado;
 import com.simpleodonto.profesional.domain.Profesional;
 import com.simpleodonto.notification.service.AdminNotificationService;
 import com.simpleodonto.profesional.dto.*;
@@ -141,12 +142,15 @@ public class AuthService {
      * (purpose scoping evita que se use un token de otro flujo) y activa al profesional.
      * Idempotente: si ya estaba activo, no rompe.
      */
-    public Profesional aprobarInvitacion(String token) {
+    public Profesional aprobarInvitacion(String token, PlanContratado plan) {
         String email = jwtUtil.parseActionToken(token, "invitacion-aprobar");
         Profesional p = profesionalRepository.findByEmail(email)
                 .orElseThrow(() -> new EntityNotFoundException("Profesional no encontrado"));
+        // El plan se fija solo al aprobar: si ya estaba activa no se toca (un segundo click en el otro
+        // botón del mail no la cambia de plan; eso se hace a mano).
         if (p.getEstado() != EstadoProfesional.ACTIVO) {
             p.setEstado(EstadoProfesional.ACTIVO);
+            if (plan != null) p.setPlanContratado(plan);
             profesionalRepository.save(p);
             log.info("[aprobarInvitacion] Profesional {} activado desde el mail del admin", email);
             // Mail al profesional avisando que la cuenta está lista — esto es lo que le
@@ -212,7 +216,8 @@ public class AuthService {
                 p.getEmail(), p.getNombre(), p.getApellido(),
                 p.isPerfilCompleto(),
                 p.getEspecialidad() != null ? p.getEspecialidad().getNombre() : null,
-                adminEmails.isAdmin(p.getEmail())
+                adminEmails.isAdmin(p.getEmail()),
+                p.planEfectivo().name()
         );
     }
 }
