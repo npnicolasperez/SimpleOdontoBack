@@ -39,5 +39,7 @@ public record ConsultaResponse(
         LocalDateTime   anuladaEn,
         String          motivoAnulacion,
         long            cantidadEdiciones,
-        LocalDateTime   ultimaEdicion
+        LocalDateTime   ultimaEdicion,
+        // Notas aclaratorias (solo en consultas firmadas), de la más vieja a la más nueva.
+        List<NotaAclaratoriaInfo> notas
 ) {}

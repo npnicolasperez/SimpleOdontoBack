@@ -49,6 +49,20 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
         """)
     List<Consulta> findFirmasPendientes(@Param("profesionalId") Long profesionalId, Pageable pageable);
 
+    /** Igual que findFirmasPendientes, pero solo las solicitadas después de {@code desde} (no vencidas). */
+    @Query("""
+        SELECT c FROM Consulta c
+        WHERE c.profesional.id = :profesionalId
+          AND c.firmaSolicitadaEn IS NOT NULL
+          AND c.firmaSolicitadaEn > :desde
+          AND c.firmaPng IS NULL
+          AND c.anuladaEn IS NULL
+        ORDER BY c.firmaSolicitadaEn DESC
+        """)
+    List<Consulta> findFirmasPendientesVigentes(@Param("profesionalId") Long profesionalId,
+                                                @Param("desde") java.time.LocalDateTime desde,
+                                                Pageable pageable);
+
     /** Última fecha de consulta por paciente para un set de pacientes del profesional. */
     @Query("""
         SELECT c.paciente.id, MAX(c.fecha)

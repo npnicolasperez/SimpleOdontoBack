@@ -5,13 +5,16 @@ import com.simpleodonto.historiaclinica.acceso.AccesoHistoriaClinicaService;
 import com.simpleodonto.consulta.domain.Consulta;
 import com.simpleodonto.consulta.domain.ConsultaArchivo;
 import com.simpleodonto.consulta.domain.ConsultaCambio;
+import com.simpleodonto.consulta.domain.ConsultaNota;
 import com.simpleodonto.consulta.dto.ArchivoInfo;
 import com.simpleodonto.consulta.dto.ConsultaHistorialResponse;
 import com.simpleodonto.consulta.dto.ConsultaRequest;
 import com.simpleodonto.consulta.dto.ConsultaResponse;
 import com.simpleodonto.consulta.dto.ConsultaUpdateRequest;
+import com.simpleodonto.consulta.dto.NotaAclaratoriaInfo;
 import com.simpleodonto.consulta.repository.ConsultaArchivoRepository;
 import com.simpleodonto.consulta.repository.ConsultaCambioRepository;
+import com.simpleodonto.consulta.repository.ConsultaNotaRepository;
 import com.simpleodonto.consulta.repository.ConsultaRepository;
 import com.simpleodonto.consultorio.domain.Consultorio;
 import com.simpleodonto.consultorio.repository.ConsultorioRepository;
@@ -65,6 +68,7 @@ public class ConsultaService {
     private final ConsultaRepository        consultaRepository;
     private final ConsultaArchivoRepository consultaArchivoRepository;
     private final ConsultaCambioRepository  consultaCambioRepository;
+    private final ConsultaNotaRepository    consultaNotaRepository;
     private final PacienteRepository        pacienteRepository;
     private final ConsultorioRepository     consultorioRepository;
     private final ObraSocialRepository      obraSocialRepository;
@@ -81,6 +85,15 @@ public class ConsultaService {
 
     private static LocalDateTime ahora() {
         return LocalDateTime.now(ZONA_AR);
+    }
+
+    /**
+     * firma_fecha se guarda con el reloj del server (UTC en prod): se pasa a hora argentina para
+     * mostrarla, igual que hace el PDF de la historia clínica.
+     */
+    public static LocalDateTime horaArgentina(LocalDateTime delServidor) {
+        return delServidor == null ? null
+                : delServidor.atZone(ZoneId.systemDefault()).withZoneSameInstant(ZONA_AR).toLocalDateTime();
     }
 
     public ConsultaResponse obtener(Long consultaId, Profesional profesional) {
@@ -138,6 +151,9 @@ public class ConsultaService {
         if (consulta.isAnulada()) {
             throw new IllegalStateException("No se puede editar una consulta anulada.");
         }
+        if (consulta.getFirmaPng() != null) {
+            validarSinCambiosEnLoFirmado(consulta, req);
+        }
 
         Consultorio consultorio = null;
         if (req.consultorioId() != null) {
@@ -149,10 +165,16 @@ public class ConsultaService {
         Map<String, String> antes = snapshot(consulta);
 
         consulta.setConsultorio(consultorio);
-        if (req.fecha() != null) consulta.setFecha(req.fecha());
-        consulta.setMotivo(req.motivo());
-        consulta.setDescripcion(req.descripcion());
-        consulta.setMonto(req.monto());
+        // En una consulta firmada, lo firmado ni se reescribe (ya validamos que no cambió): así un
+        // "" que llega en lugar de null no dispara el trigger que protege lo firmado en la base.
+        if (consulta.getFirmaPng() == null) {
+            if (req.fecha() != null) consulta.setFecha(req.fecha());
+            consulta.setMotivo(req.motivo());
+            consulta.setDescripcion(req.descripcion());
+            consulta.setMonto(req.monto());
+        } else if (consulta.getMonto() == null) {
+            consulta.setMonto(req.monto()); // firmada sin monto: se puede completar
+        }
         consulta.setTipoPago(req.tipoPago());
         consulta.setObraSocial(resolverObraSocial(req.tipoPago(), req.obraSocialId(), profesional));
 
@@ -175,6 +197,50 @@ public class ConsultaService {
                     .build());
         }
         return toResponse(saved, resumenEdiciones(List.of(saved.getId())));
+    }
+
+    /**
+     * Lo que el paciente vio y firmó (fecha, motivo, descripción y monto) no se puede cambiar.
+     * Lo administrativo (consultorio, forma y estado de pago) sí, porque no forma parte de lo firmado.
+     * Para corregir o ampliar lo firmado se agrega una nota aclaratoria.
+     */
+    private void validarSinCambiosEnLoFirmado(Consulta c, ConsultaUpdateRequest req) {
+        List<String> cambiados = new ArrayList<>();
+        if (req.fecha() != null && !req.fecha().equals(c.getFecha())) cambiados.add("la fecha");
+        if (!Objects.equals(textoONull(req.motivo()), textoONull(c.getMotivo()))) cambiados.add("el motivo");
+        if (!Objects.equals(textoONull(req.descripcion()), textoONull(c.getDescripcion()))) cambiados.add("la descripción");
+        // Si se firmó sin monto (pendiente sin monto, coseguro vacío), se puede cargar después:
+        // el paciente firmó "monto a definir" y Finanzas necesita el valor real.
+        boolean montoDistinto = c.getMonto() != null
+                && (req.monto() == null || req.monto().compareTo(c.getMonto()) != 0);
+        if (montoDistinto) cambiados.add("el monto");
+        if (!cambiados.isEmpty()) {
+            throw new IllegalStateException("La consulta está firmada por el paciente: no se puede cambiar "
+                    + String.join(", ", cambiados) + ". Si necesitás corregir algo, agregá una nota aclaratoria.");
+        }
+    }
+
+    /** Agrega una nota aclaratoria a una consulta firmada. Las notas no se editan ni se borran. */
+    @Transactional
+    public NotaAclaratoriaInfo agregarNota(Long consultaId, String texto, Profesional profesional) {
+        Consulta consulta = findOwned(consultaId, profesional);
+        if (consulta.isAnulada()) {
+            throw new IllegalStateException("No se pueden agregar notas a una consulta anulada.");
+        }
+        if (consulta.getFirmaPng() == null) {
+            throw new IllegalStateException("Las notas aclaratorias son para consultas firmadas. Esta consulta se puede editar directamente.");
+        }
+        String limpio = texto == null ? "" : texto.trim();
+        if (limpio.isEmpty()) {
+            throw new IllegalArgumentException("Escribí la nota aclaratoria.");
+        }
+        ConsultaNota nota = consultaNotaRepository.save(ConsultaNota.builder()
+                .consulta(consulta)
+                .texto(limpio)
+                .creadaEn(ahora())
+                .autor(profesional)
+                .build());
+        return new NotaAclaratoriaInfo(nota.getId(), nota.getTexto(), nota.getCreadaEn(), nombreAutor(profesional));
     }
 
     /**
@@ -275,6 +341,9 @@ public class ConsultaService {
         if (consulta.isAnulada()) {
             throw new IllegalStateException("No se pueden quitar adjuntos de una consulta anulada.");
         }
+        if (consulta.getFirmaPng() != null) {
+            throw new IllegalStateException("La consulta está firmada por el paciente: no se pueden quitar adjuntos. Podés agregar una nota aclaratoria.");
+        }
         ConsultaArchivo ca = consultaArchivoRepository.findByIdAndConsultaId(archivoId, consultaId)
                 .filter(a -> a.getQuitadoEn() == null)
                 .orElseThrow(() -> new EntityNotFoundException("Archivo no encontrado"));
@@ -357,12 +426,19 @@ public class ConsultaService {
                 c.getLastUpdated(),
                 archivos,
                 c.getFirmaPng() != null,
-                c.getFirmaFecha(),
+                horaArgentina(c.getFirmaFecha()),
                 c.isAnulada(),
                 c.getAnuladaEn(),
                 c.getMotivoAnulacion(),
                 resumen.cantidad(),
-                resumen.ultima()
+                resumen.ultima(),
+                c.getFirmaPng() != null ? notas(c.getId()) : List.of()
         );
+    }
+
+    private List<NotaAclaratoriaInfo> notas(Long consultaId) {
+        return consultaNotaRepository.findByConsultaIdOrdenadas(consultaId).stream()
+                .map(n -> new NotaAclaratoriaInfo(n.getId(), n.getTexto(), n.getCreadaEn(), nombreAutor(n.getAutor())))
+                .toList();
     }
 }

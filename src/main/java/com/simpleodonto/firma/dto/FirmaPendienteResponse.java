@@ -9,6 +9,7 @@ public record FirmaPendienteResponse(
         String     pacienteNombre,
         String     pacienteApellido,
         LocalDate  fecha,
+        String     motivo,
         String     descripcion,
         BigDecimal monto
 ) {}

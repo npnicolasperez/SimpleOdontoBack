@@ -8,6 +8,8 @@ import com.simpleodonto.consulta.domain.TipoPago;
 import com.simpleodonto.consulta.dto.ArchivoQuitadoInfo;
 import com.simpleodonto.consulta.dto.ConsultaHistorialResponse;
 import com.simpleodonto.consulta.repository.ConsultaArchivoRepository;
+import com.simpleodonto.consulta.repository.ConsultaNotaRepository;
+import com.simpleodonto.consulta.domain.ConsultaNota;
 import com.simpleodonto.consulta.repository.ConsultaRepository;
 import com.simpleodonto.consulta.service.ConsultaService;
 import com.simpleodonto.estudio.domain.Estudio;
@@ -83,6 +85,7 @@ public class HistoriaClinicaPdfService {
     private final PacienteRepository        pacienteRepository;
     private final ConsultaRepository        consultaRepository;
     private final ConsultaArchivoRepository consultaArchivoRepository;
+    private final ConsultaNotaRepository    consultaNotaRepository;
     private final ConsultaService           consultaService;
     private final OdontogramaRepository     odontogramaRepository;
     private final EstudioRepository         estudioRepository;
@@ -245,6 +248,15 @@ public class HistoriaClinicaPdfService {
             doc.add(new Paragraph("Firma del paciente" + cuando + ":", F_CHICO));
             byte[] firma = ImagenesPdf.preparar(c.getFirmaPng());
             if (firma != null) imagen(doc, firma, 160, 70);
+
+            // Notas aclaratorias: lo firmado no se edita; las correcciones van como notas fechadas.
+            for (ConsultaNota n : consultaNotaRepository.findByConsultaIdOrdenadas(c.getId())) {
+                Paragraph nota = new Paragraph();
+                nota.add(new Chunk("Nota aclaratoria del " + n.getCreadaEn().format(F_FECHA_HORA) + ": ", F_CHICO_NEG));
+                nota.add(new Chunk(n.getTexto(), F_CHICO));
+                nota.setSpacingBefore(3);
+                doc.add(nota);
+            }
         }
 
         historialCambios(doc, consultaService.historial(c.getId(), prof));

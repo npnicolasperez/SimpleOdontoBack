@@ -7,6 +7,8 @@ import com.simpleodonto.consulta.dto.ConsultaHistorialResponse;
 import com.simpleodonto.consulta.dto.ConsultaRequest;
 import com.simpleodonto.consulta.dto.ConsultaResponse;
 import com.simpleodonto.consulta.dto.ConsultaUpdateRequest;
+import com.simpleodonto.consulta.dto.NotaAclaratoriaInfo;
+import com.simpleodonto.consulta.dto.NotaAclaratoriaRequest;
 import com.simpleodonto.consulta.service.ConsultaService;
 import com.simpleodonto.profesional.domain.Profesional;
 import com.simpleodonto.shared.security.TokenService;
@@ -69,6 +71,16 @@ public class ConsultaController {
             HttpServletRequest request) {
         Profesional profesional = tokenService.resolve(request);
         return consultaService.anular(id, req.motivo(), profesional);
+    }
+
+    /** Nota aclaratoria sobre una consulta firmada (lo firmado no se edita). */
+    @PostMapping("/{id}/notas")
+    public ResponseEntity<NotaAclaratoriaInfo> agregarNota(
+            @PathVariable Long id,
+            @Valid @RequestBody NotaAclaratoriaRequest req,
+            HttpServletRequest request) {
+        Profesional profesional = tokenService.resolve(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(consultaService.agregarNota(id, req.texto(), profesional));
     }
 
     @GetMapping("/{id}/historial")
