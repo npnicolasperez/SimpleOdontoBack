@@ -120,6 +120,7 @@ public class TurnoService {
                 t.getPaciente() != null ? t.getPaciente().getId()        : null,
                 t.getPaciente() != null ? t.getPaciente().getNombre()    : null,
                 t.getPaciente() != null ? t.getPaciente().getApellido()  : null,
+                t.getPaciente() != null ? t.getPaciente().getTelefono()  : null,
                 t.getNombrePacienteLibre(),
                 t.getConsultorio() != null ? t.getConsultorio().getId()     : null,
                 t.getConsultorio() != null ? t.getConsultorio().getNombre() : null,

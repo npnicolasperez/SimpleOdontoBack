@@ -9,6 +9,7 @@ public record TurnoResponse(
         Long          pacienteId,
         String        pacienteNombre,
         String        pacienteApellido,
+        String        pacienteTelefono,   // para el recordatorio por WhatsApp
         String        nombrePacienteLibre,
         Long          consultorioId,
         String        consultorioNombre,
